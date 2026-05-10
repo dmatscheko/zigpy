@@ -103,10 +103,13 @@ def encrypt_security_key(
 
     # For key encryption, frame counter = sourceID
     nonce = build_nonce(source_id, source_id)
+    # Per ZGP spec A.3.7.1.2.3, the CCM* "Header" (associated data) for
+    # ApplicationID=0b000 is the GPD SrcID.
+    header = struct.pack("<I", source_id)
 
     # AES-CCM with 4-byte tag (MIC)
     aesccm = AESCCM(bytes(link_key), tag_length=4)
-    ciphertext_and_mic = aesccm.encrypt(nonce, security_key, associated_data=None)
+    ciphertext_and_mic = aesccm.encrypt(nonce, security_key, associated_data=header)
 
     # Split into encrypted key (16 bytes) and MIC (4 bytes)
     encrypted_key = ciphertext_and_mic[:16]
@@ -144,9 +147,12 @@ def decrypt_security_key(
         raise ValueError(f"Link key must be 16 bytes, got {len(link_key)}")
 
     nonce = build_nonce(source_id, source_id)
+    # Per ZGP spec A.3.7.1.2.3, the CCM* "Header" (associated data) for
+    # ApplicationID=0b000 is the GPD SrcID.
+    header = struct.pack("<I", source_id)
     aesccm = AESCCM(bytes(link_key), tag_length=4)
 
-    return aesccm.decrypt(nonce, encrypted_key + mic, associated_data=None)
+    return aesccm.decrypt(nonce, encrypted_key + mic, associated_data=header)
 
 
 def _is_auth_only(security_level: SecurityLevel) -> bool:
